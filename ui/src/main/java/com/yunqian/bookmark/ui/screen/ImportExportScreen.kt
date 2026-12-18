@@ -8,6 +8,14 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,11 +25,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,6 +143,7 @@ fun ImportExportScreen(
 
     // ── 导入：使用系统文件选择器（OpenDocument）──
     var selectedImportSource by remember { mutableStateOf<String?>(null) }
+    var selectedImportOptionIndex by remember { mutableStateOf(0) }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val source = selectedImportSource ?: return@rememberLauncherForActivityResult
         if (uri != null) {
@@ -161,6 +174,7 @@ fun ImportExportScreen(
 
     // ── 导出 ──
     var selectedExportOption by remember { mutableStateOf<ExportOption?>(null) }
+    var selectedExportOptionIndex by remember { mutableStateOf(0) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val option = selectedExportOption ?: return@rememberLauncherForActivityResult
         if (uri != null) {
@@ -320,65 +334,210 @@ fun ImportExportScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
-            // Import Section
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.FileUpload, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text("导入", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(12.dp))
-
-                    importOptions.forEach { option ->
-                        OutlinedButton(
-                            onClick = {
-                                pendingImportSource = option.source
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                    // Android 8+ 使用系统文件选择器
-                                    selectedImportSource = option.source
-                                    importLauncher.launch(arrayOf("*/*"))
-                                } else {
-                                    // Android 7 及以下使用自定义文件浏览器
-                                    requestStorageAndBrowse()
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(option.label, modifier = Modifier.weight(1f))
-                            Icon(Icons.Filled.ArrowDropDown, null)
-                        }
+            // 导入卡片：点击标题栏展开说明与操作按钮
+            ExpandableActionCard(
+                icon = Icons.Filled.FileUpload,
+                title = "导入",
+                subtitle = "从其它浏览器迁移书签",
+                description = "支持 Chrome、小米、UC、Via 等浏览器导出的书签文件，也可导入本应用的 .mbak / .json 备份。选择文件后自动识别格式。",
+                selectorLabel = "来源",
+                optionLabels = importOptions.map { it.label },
+                selectedOptionIndex = selectedImportOptionIndex,
+                onOptionSelected = { selectedImportOptionIndex = it },
+                actionLabel = "去导入",
+                actionIcon = Icons.Filled.FileUpload,
+                onAction = {
+                    val option = importOptions[selectedImportOptionIndex]
+                    pendingImportSource = option.source
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        // Android 8+ 使用系统文件选择器
+                        selectedImportSource = option.source
+                        importLauncher.launch(arrayOf("*/*"))
+                    } else {
+                        // Android 7 及以下使用自定义文件浏览器
+                        requestStorageAndBrowse()
                     }
                 }
+            )
+
+            // 导出卡片：点击标题栏展开说明与操作按钮
+            ExpandableActionCard(
+                icon = Icons.Filled.FileDownload,
+                title = "导出",
+                subtitle = "备份或分享书签",
+                description = "可将书签导出为通用 HTML、JSON 或本应用备份文件，保存到你选择的位置，方便迁移或备份。",
+                selectorLabel = "格式",
+                optionLabels = exportOptions.map { it.label },
+                selectedOptionIndex = selectedExportOptionIndex,
+                onOptionSelected = { selectedExportOptionIndex = it },
+                actionLabel = "去导出",
+                actionIcon = Icons.Filled.FileDownload,
+                onAction = {
+                    val option = exportOptions[selectedExportOptionIndex]
+                    selectedExportOption = option
+                    exportLauncher.launch("bookmarks${option.extension}")
+                }
+            )
+        }
+    }
+}
+
+/**
+ * 可展开的导入/导出卡片。
+ * 标题栏点击后箭头转向下方，展开说明、格式/来源选择与操作按钮。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExpandableActionCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    description: String,
+    selectorLabel: String,
+    optionLabels: List<String>,
+    selectedOptionIndex: Int,
+    onOptionSelected: (Int) -> Unit,
+    actionLabel: String,
+    actionIcon: ImageVector,
+    onAction: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        animationSpec = spring(stiffness = 300f, dampingRatio = 0.6f),
+        label = "arrowRotation"
+    )
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+        )
+    ) {
+        Column {
+            // 标题栏：整行可点击展开
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = if (expanded) "收起" else "展开",
+                    modifier = Modifier.rotate(arrowRotation),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
-            // Export Section
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(16.dp)
+            // 展开内容：说明 + 格式/来源选择 + 操作按钮
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.FileDownload, null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text("导出", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    }
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                ) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Spacer(Modifier.height(12.dp))
 
-                    exportOptions.forEach { option ->
+                    Box {
                         OutlinedButton(
-                            onClick = {
-                                selectedExportOption = option
-                                exportLauncher.launch("bookmarks${option.extension}")
-                            },
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                            shape = RoundedCornerShape(8.dp)
+                            onClick = { menuExpanded = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text(option.label, modifier = Modifier.weight(1f))
-                            Icon(Icons.Filled.ArrowDropDown, null)
+                            Text(
+                                text = "$selectorLabel：${optionLabels.getOrElse(selectedOptionIndex) { optionLabels.firstOrNull().orEmpty() }}",
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
                         }
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            optionLabels.forEachIndexed { index, label ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    onClick = {
+                                        onOptionSelected(index)
+                                        menuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = onAction,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = actionIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = actionLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
