@@ -1,0 +1,475 @@
+const unsafeWindow = window.wrappedJSObject || window;
+window["mbrowser_callback"] = {};
+window["mborwser_tm2"] = Object.create({
+  // 初始化 记录需交互的回调接口
+  addElement() {
+      const args = Array.from(arguments);
+      if (args.length === 2) {
+          // GM_addElement(tag_name, attributes)  : element
+          const element = document.createElement(args[0]);
+          const attrs = args[1];
+          for (const key in attrs) {
+              if (attrs.hasOwnProperty(key)) {
+                  element.setAttribute(key, attrs[key]);
+              }
+          }
+          return element;
+      } else if (args.length === 3) {
+          // GM_addElement(parent_node, tag_name, attributes)
+          const parent = args[0];
+          const element = document.createElement(args[1]);
+          const attrs = args[2];
+          for (const key in attrs) {
+              if (attrs.hasOwnProperty(key)) {
+                  element.setAttribute(key, attrs[key]);
+              }
+          }
+          parent.appendChild(element);
+          return element;
+      }
+  },
+  addStyle(css, url = null) {
+      const style = document.createElement('style');
+      style.type = 'text/css';
+      style.textContent = css;
+      if (url) {
+          style.setAttribute('data-url', url);
+      }
+      document.head.appendChild(style);
+  },
+  download() {
+      const args = Array.from(arguments);
+      if (args.length === 2) {
+          window.webviewmxname.download(args[0], args[1])
+      } else if (args.length === 1) {
+          window.webviewmxname.download(args[0], "")
+      }
+  },
+  getResourceText(sign) {
+      return function(key) {
+          return window.webviewmxname.getResourceText(sign, key)
+      }
+  },
+  getResourceUrl(sign) {
+      return function(key) {
+          return window.webviewmxname.getResourceUrl(sign, key)
+      }
+  },
+
+
+  setValue(sign) {
+      return function(key, value) {
+          return window.webviewmxname.setValue(sign, key, value)
+      }
+  },
+
+  getValue(sign) {
+      return function(key) {
+          return window.webviewmxname.getValue(sign, key)
+      }
+  },
+
+  info(sign) {
+      return function() {
+          return JSON.parse(window.webviewmxname.info())
+      }
+  },
+
+  log(obj) {
+      if (typeof obj === "string") {
+          window.webviewmxname.log(obj)
+      } else {
+          window.webviewmxname.log(JSON.stringify(obj))
+      }
+  },
+  notification(){
+
+    // GM_notification(details, ondone), GM_notification(text, title, image, onclick)
+    const args = Array.from(arguments);
+    if (args.length === 1) {
+        let obj = args[0]
+        let text = ""
+        let title = ""
+        let image = ""
+        let highlight = false
+        let silent = false
+        let timeout = 0
+        let onclick = ""
+        let ondone = "" // dialog 被关闭（无论是点击确认还是）
+        if("title" in obj){
+          title = obj.title
+        }
+        if("text" in obj){
+          text = obj.text
+        }
+        if("image" in obj){
+          image = obj.image
+        }
+        if("highlight" in obj){
+          highlight = obj.highlight
+        }
+        if("silent" in obj){
+          silent = obj.silent
+        }
+        if("onclick" in obj){
+          onclick = obj.onclick
+        }
+        if("ondone" in obj){
+          ondone = obj.ondone
+        }
+        if("timeout" in obj){
+          timeout = obj.timeout
+        }
+
+        let result = window.webviewmxname.notification(title,text,image,highlight,silent,timeout)
+        if(result == 0 && typeof onclick === 'function'){
+           onclick()
+        }
+        if(typeof ondone === 'function'){
+            ondone()
+        }
+    }
+
+  },
+
+  openInTab(url){
+    window.webviewmxname.openInTab(url)
+  },
+
+  setClipboard(){
+    // GM_setClipboard(text, info) info 是一个可选的对象，用于指定一些额外的信息，比如设置剪贴板的格式等。
+    const args = Array.from(arguments);
+    if(args.length === 1){
+       window.webviewmxname.setClipboard(args[0])
+    }else if(args.length === 2){
+      window.webviewmxname.setClipboard(args[0])
+    }
+  },
+
+  deleteValue(sign) {
+    return function(key) {
+        return window.webviewmxname.delValue(sign, key)
+    }
+  },
+
+  listValues(sign){
+    return function() {
+      return window.webviewmxname.listValues(sign).split("\n")
+    }
+  },
+
+  xmlhttpRequest(r){
+    return function(obj){
+    let method = 'GET' // method one of GET, HEAD, POST
+    let url = "" // url the destination URL
+    let headers = {} // headers e.g. user-agent, referer, ... (some special headers are not supported by Safari and Android browsers)
+    let data = "" // data some string to send via a POST request
+    let redirect = true // 是否跟随重定向 redirect one of follow, error or manual; controls what to happen when a redirect is detected (build 6180+, enforces fetch mode)
+    let cookie ="" // cookie a cookie to be patched into the sent cookie set
+    let binary = false // false返回文本 ，true返回ArrayBuffer  binary send the data string in binary mode
+    let nocache = false // 是否不进行缓存 nocache don't cache the resource
+    let revalidate = false  // 是否优先读取新内容 revalidate revalidate maybe cached content
+    let timeout = 0 // timeout a timeout in ms
+    let context = "" // context a property which will be added to the response object
+    let responseType  = "text" // responseType one of arraybuffer, blob, json or stream
+    let overrideMimeType = "" // overrideMimeType a MIME type for the request
+    let anonymous = false // 是否在请求头中添加 Origin 字段。如果设置为 true，则不会添加 Origin 字段，否则会添加
+    let fetch = "" // 独立的请求方式 fetch use a fetch instead of a XMLHttpRequest request (at Chrome this causes details.timeout and xhr.onprogress to not work and makes xhr.onreadystatechange receive only readyState DONE (==4) events)
+    let user = "" // user a user name for authentication
+    let password = "" //  a password
+
+    // onabort callback to be executed if the request was aborted
+    // onerror callback to be executed if the request ended up with an error
+    // onloadstart callback to be executed on load start, provides access to the stream object if responseType is set to stream
+    // onprogress callback to be executed if the request made some progress
+    // onreadystatechange callback to be executed if the request's readyState changed
+    // ontimeout callback to be executed if the request failed due to a timeout
+    // onload callback to be executed if the request was loaded.
+    // response has the following attributes:
+    // abort - function to be called to cancel this request
+    // Note: the synchronous flag at details is not supported
+    // Important: if you want to use this method then please also check the documentation about @connect.
+
+    var result = ""
+
+    // fetch 通用的一个加载器
+    if("fetch" in obj){
+       if(typeof obj.fetch === "string") fetch = obj.fetch
+       else fetch = JSON.stringify(obj.fetch)
+       result =  window.webviewmxname.fetch(fetch)
+    }
+    else{
+      if("method" in obj){
+        method = obj.method
+      }
+      if("url" in obj) [
+        url = obj.url
+      ]
+      if("headers" in obj){
+        headers = obj.headers
+      }
+      if("data" in obj){
+        if(obj.data instanceof FormData){
+            const params = new URLSearchParams();
+            for (const pair of obj.data .entries()) {
+                params.append(pair[0], pair[1]);
+            }
+            data = params.toString();
+
+        }else{
+            data  = obj.data;
+            // 对json 进行二次操作
+            if(typeof data === 'object' && data !== null && 'string' !== typeof data){
+                data = JSON.stringify(data);
+            }else{
+                data = data.toString();
+            }
+
+        }
+
+      }
+      if("redirect" in obj){
+        redirect  = obj.redirect
+      }
+      if("cookie" in obj){
+        cookie  = obj.cookie
+      }
+      if("binary" in obj){
+        binary  = obj.binary
+      }
+      if("nocache" in obj){
+        nocache  = obj.nocache
+      }
+      if("revalidate" in obj){
+        revalidate  = obj.revalidate
+      }
+      if("timeout" in obj){
+        timeout  = obj.timeout
+      }
+      if("context" in obj){
+        if(typeof obj.context === "string"){
+          context  = obj.context
+        }else{
+          context = JSON.stringify(obj.context)
+        }
+      }
+      if("responseType" in obj){
+        responseType = obj.responseType
+      }
+      if("overrideMimeType" in obj){
+        overrideMimeType  = obj.overrideMimeType
+      }
+      if("anonymous" in obj){
+        anonymous  = obj.anonymous
+      }
+      if("user" in obj){
+        user  = obj.user
+      }
+      if("password" in obj){
+        password  = obj.password
+      }
+
+
+      // 回调所在的位置
+      let callbacksName = r.createCallbackFunctionName(r);
+      window["mbrowser_callback"][callbacksName] = {};
+
+      // Object.keys(obj).forEach(key => window.webmx.log(callbacksName+ ","+key));
+
+      if(typeof obj.onloadstart === 'function'){
+        window["mbrowser_callback"][callbacksName]["onloadstart"] = obj.onloadstart
+      }
+
+      if(typeof obj.onload === 'function'){
+        window["mbrowser_callback"][callbacksName]["onload"] = obj.onload
+      }
+
+      if(typeof obj.onerror === 'function'){
+        window["mbrowser_callback"][callbacksName]["onerror"] = obj.onerror
+      }
+
+      if(typeof obj.ontimeout === 'function'){
+        window["mbrowser_callback"][callbacksName]["ontimeout"] = obj.ontimeout
+      }
+
+      window.webviewmxname.xmlhttpRequest(method,url,JSON.stringify(headers),data,redirect,cookie,binary,nocache,revalidate,timeout,context,responseType,
+        overrideMimeType,anonymous,user,password,callbacksName)
+
+      // onloadstart callback to be executed on load start, provides access to the stream object if responseType is set to stream
+      // onprogress callback to be executed if the request made some progress
+      // onreadystatechange callback to be executed if the request's readyState changed
+      // onabort callback to be executed if the request was aborted
+      // response has the following attributes:
+      // abort - function to be called to cancel this request
+      // Note: the synchronous flag at details is not supported
+      // Important: if you want to use this method then please also check the documentation about @connect.
+    }
+    }
+  },
+
+  /**
+   *
+   * @param {string} callbacksName window["mbrowser_callback"][callbacksName] 定义的名称
+   * @param {string} type onload,onerror,ontimeout
+   * @param {*} responseType
+   * @param {*} content
+   */
+  xmlHttpcallback(callbacksName,type,responseType,content){
+    if(callbacksName in window["mbrowser_callback"]){
+      let response = JSON.parse(content)
+
+      if(window["mbrowser_callback"][callbacksName].hasOwnProperty(type)){
+        if(response.response !== ""){
+            if(responseType == "document"){
+              response.responseXML = new DOMParser().parseFromString(response.response,"text/xml")
+              response.response = null
+            }
+            else if(responseType == "json"){
+              response.response = JSON.parse(response.response)
+            }
+            else if(responseType == "blob"){
+                // response.response = new Blob([response.response], { type: "text/plain" });
+                const byteCharacters = window.atob(response.response);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                response.response = new Blob([byteArray], { type: 'text/plain' });
+            }
+            else if(responseType == "text"){
+              response.responseText = response.response
+            }
+            else if(responseType == "arraybuffer"){
+                var binary_string = window.atob(response.response);
+                var len = binary_string.length;
+                var bytes = new Uint8Array(len);
+                for (var i = 0; i < len; i++) {
+                  bytes[i] = binary_string.charCodeAt(i);
+                }
+                response.response = bytes.buffer; //bytebuffer
+            }
+            else if(responseType == "stream"){
+
+                const byteCharacters = window.atob(response.response);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                const blob = new Blob([byteArray], { type: 'application/octet-stream' });
+                const fileReader = new FileReader();
+                fileReader.readAsArrayBuffer(blob);
+                const stream = new ReadableStream({
+                    start(controller) {
+                    fileReader.onload = () => {
+                        controller.enqueue(new Uint8Array(fileReader.result));
+                        controller.close();
+                    };
+                    },
+                });
+                response.response = stream; //bytebuffer
+            }
+          }
+
+          try{
+            // 执行
+            window["mbrowser_callback"][callbacksName][type](response)
+          }catch(error){
+            let aa = typeof obj.ontimeout === 'function'
+          }
+      }
+
+
+
+      // 释放回调参数。
+      if(type == "onerror" || type == "ontimeout" || type == "onload"){
+        try{
+
+            delete window["mbrowser_callback"].callbacksName;
+         }catch{
+
+         }
+      }
+    }
+  },
+
+  // 创建 xmlHttp回调事件听众
+
+
+  // 记录事件回调
+  createCallbackFunctionName(r){
+    let randomString = r.generateRandomString(10);
+    while (window["mbrowser_callback"].hasOwnProperty(randomString)) {
+      randomString = r.generateRandomString(10);
+    }
+    return randomString;
+  },
+
+  generateRandomString(length) {
+    const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+    let result = '';
+
+    for (let i = 0; i < length; i++) {
+      const charIndex = Math.floor(Math.random() * characters.length);
+      result += characters.charAt(charIndex);
+    }
+
+    return result;
+  },
+
+
+  // 菜单
+  registerMenuCommand(sign){
+    return function(){
+
+      // 菜单不止一个的。。
+      if(!window.mbrowser_yy_menu){
+        window.mbrowser_yy_menu = {}
+      }
+
+      // 当前脚本的菜单
+      if(!window.mbrowser_yy_menu.hasOwnProperty(sign)){
+        window.mbrowser_yy_menu[sign] = {}
+      }
+      let yy_menu = window.mbrowser_yy_menu[sign]
+
+      // 定义ID 就是取个数
+      if(yy_menu.hasOwnProperty("size")){
+        yy_menu.size = yy_menu.size + 1
+      }else{
+        yy_menu.size = 1
+      }
+
+      let id = yy_menu.size
+
+      const args = Array.from(arguments);
+
+      // 本身有3个参数的，第三个为快捷键，手机端就无视他
+      if(args.length >= 2 && typeof args[1] === "function") {
+        window.webviewmxname.registerMenuCommand(sign,id,args[0])
+        yy_menu[id] = args[1]
+      }
+
+      return id
+    }
+  },
+  unregisterMenuCommand(sign){
+    return function(){
+      try{
+        const args = Array.from(arguments);
+        let id = args[0]
+        if(window.mbrowser_yy_menu[sign].hasOwnProperty(id)){
+          window.webviewmxname.unregisterMenuCommand(sign,id)
+          delete window.mbrowser_yy_menu[sign][id]
+        }
+      }catch(e){
+
+      }
+
+    }
+  }
+
+
+
+});

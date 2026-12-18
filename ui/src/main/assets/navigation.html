@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>书签导航</title>
+<style>
+:root {
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --surface-alt: #F2F2F7;
+  --text: #1C1C1E;
+  --text-secondary: #7C7C82;
+  --border: #E5E5EA;
+  --accent: #1A56DB;
+  --accent-light: rgba(26,86,219,0.10);
+  --shadow: 0 1px 3px rgba(0,0,0,0.06);
+  --radius: 14px;
+  --radius-sm: 10px;
+}
+[data-theme="dark"] {
+  --bg: #1C1C1E;
+  --surface: #2C2C2E;
+  --surface-alt: #3A3A3C;
+  --text: #F2F2F7;
+  --text-secondary: #636366;
+  --border: #3A3A3C;
+  --accent: #4B8BF5;
+  --accent-light: rgba(75,139,245,0.15);
+  --shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body {
+  font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: env(safe-area-inset-bottom, 16px);
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.container { max-width: 600px; margin: 0 auto; padding: 16px 12px; }
+
+/* ── 搜索区域 ── */
+.search-section { margin-bottom: 20px; }
+.search-box {
+  display: flex; align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 0 6px 0 14px;
+  height: 48px;
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-light);
+}
+.search-engine-btn {
+  display: flex; align-items: center; gap: 4px;
+  background: var(--surface-alt);
+  border: none; border-radius: 20px;
+  padding: 5px 8px;
+  font-size: 12px; color: var(--text-secondary);
+  cursor: pointer; white-space: nowrap;
+  flex-shrink: 0;
+}
+.search-engine-btn img { width: 16px; height: 16px; border-radius: 3px; }
+.search-engine-btn .arrow { font-size: 8px; margin-left: 2px; }
+.search-input {
+  flex: 1; border: none; outline: none;
+  background: transparent;
+  font-size: 15px; color: var(--text);
+  padding: 0 10px;
+  min-width: 0;
+}
+.search-input::placeholder { color: var(--text-secondary); }
+.search-go {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  border: none; background: var(--accent);
+  color: #fff; font-size: 16px;
+  cursor: pointer; display: flex;
+  align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+.search-go:active { transform: scale(0.92); }
+
+/* ── 分类书签 ── */
+.category { margin-bottom: 20px; }
+.category-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 0 2px;
+}
+.category-title {
+  font-size: 15px; font-weight: 600;
+  color: var(--text);
+}
+.category-count {
+  font-size: 11px; color: var(--text-secondary);
+  background: var(--surface-alt);
+  padding: 2px 8px; border-radius: 10px;
+}
+.bookmark-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 10px;
+  contain: layout style;
+}
+.bookmark-card {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 6px;
+  padding: 12px 4px 10px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  cursor: pointer;
+  text-decoration: none;
+  min-width: 0;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  contain: layout style paint;
+}
+.bookmark-card:active { opacity: 0.7; }
+.bookmark-icon {
+  width: 40px; height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 600;
+  color: var(--accent);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.bookmark-icon img { width: 100%; height: 100%; object-fit: cover; }
+.bookmark-name {
+  font-size: 11px; color: var(--text);
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+/* ── 空状态 ── */
+.empty-state {
+  text-align: center;
+  padding: 48px 16px;
+  color: var(--text-secondary);
+}
+.empty-state .icon { font-size: 40px; margin-bottom: 12px; opacity: 0.4; }
+.empty-state .title { font-size: 15px; font-weight: 500; margin-bottom: 6px; }
+.empty-state .desc { font-size: 13px; line-height: 1.6; }
+
+/* ── 引擎选择弹窗 ── */
+.engine-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.35);
+  z-index: 9999;
+  align-items: flex-end; justify-content: center;
+  display: none;
+}
+.engine-overlay.show { display: flex; }
+.engine-panel {
+  width: 100%; max-width: 600px;
+  background: var(--surface);
+  border-radius: 20px 20px 0 0;
+  padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  max-height: 50vh;
+  overflow-y: auto;
+  animation: slideUp 0.25s ease-out;
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.engine-panel-title {
+  font-size: 14px; font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+  text-align: center;
+}
+.engine-option {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.engine-option:active { background: var(--surface-alt); }
+.engine-option img { width: 24px; height: 24px; border-radius: 5px; }
+.engine-option .name { font-size: 14px; color: var(--text); }
+.engine-option .url { font-size: 11px; color: var(--text-secondary); }
+.engine-option .check { margin-left: auto; color: var(--accent); font-size: 16px; display: none; }
+.engine-option.active .check { display: block; }
+
+/* ── 视图切换 ── */
+.view-toggle {
+  display: flex; align-items: center; justify-content: flex-end;
+  margin-bottom: 12px; gap: 4px;
+}
+.view-toggle-btn {
+  width: 32px; height: 32px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.view-toggle-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.view-toggle-btn:active { opacity: 0.7; }
+
+/* ── 列表视图 ── */
+.bookmark-list {
+  display: flex; flex-direction: column;
+  gap: 2px;
+  contain: layout style;
+}
+.bookmark-list-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-decoration: none;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  contain: layout style paint;
+}
+.bookmark-list-item:active { opacity: 0.7; }
+.bookmark-list-icon {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 600;
+  color: var(--accent);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.bookmark-list-icon img { width: 100%; height: 100%; object-fit: cover; }
+.bookmark-list-info {
+  flex: 1; min-width: 0;
+}
+.bookmark-list-title {
+  font-size: 14px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.bookmark-list-url {
+  font-size: 11px; color: var(--text-secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  margin-top: 1px;
+}
+
+/* ── 展开更多按钮 ── */
+.show-more-btn {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+  background: var(--surface-alt);
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  text-align: center;
+}
+.show-more-btn:active { opacity: 0.7; }
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <!-- 搜索区域 -->
+  <div class="search-section">
+    <div class="search-box">
+      <button class="search-engine-btn" id="engineBtn">
+        <img id="engineIcon" src="" onerror="this.style.display='none'">
+        <span id="engineName">百度</span>
+        <span class="arrow">&#9662;</span>
+      </button>
+      <input class="search-input" id="searchInput" type="text"
+        placeholder="搜索或输入网址"
+        autocomplete="off" enterkeyhint="search">
+      <button class="search-go" onclick="doSearch()">&#10140;</button>
+    </div>
+  </div>
+
+  <!-- 书签分类 -->
+  <div class="view-toggle">
+    <span class="category-title" style="margin-right:auto">书签</span>
+    <button class="view-toggle-btn active" id="gridBtn" onclick="setView('grid')">&#9707;</button>
+    <button class="view-toggle-btn" id="listBtn" onclick="setView('list')">&#9776;</button>
+  </div>
+  <div id="bookmarkArea"></div>
+</div>
+
+<script>
+// ── 状态 ──
+var allBookmarks = [];
+var allFolders = [];
+var engines = [];
+var currentEngineIndex = 0;
+var renderMode = 'grid';
+var visibleCounts = {};
+
+// ── 主题 ──
+function applyTheme(dark) {
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+}
+
+// 从原生接收完整主题颜色
+function applyThemeColors(json) {
+  try {
+    var c = JSON.parse(json);
+    var root = document.documentElement;
+    if (c.bg) root.style.setProperty('--bg', c.bg);
+    if (c.surface) root.style.setProperty('--surface', c.surface);
+    if (c.surfaceAlt) root.style.setProperty('--surface-alt', c.surfaceAlt);
+    if (c.text) root.style.setProperty('--text', c.text);
+    if (c.textSecondary) root.style.setProperty('--text-secondary', c.textSecondary);
+    if (c.border) root.style.setProperty('--border', c.border);
+    if (c.accent) root.style.setProperty('--accent', c.accent);
+    if (c.accentLight) root.style.setProperty('--accent-light', c.accentLight);
+    if (c.shadow) root.style.setProperty('--shadow', c.shadow);
+  } catch(e) { console.error('applyThemeColors error', e); }
+}
+
+// ── 数据加载 ──
+// 接收已解析的数组，直接赋值并渲染
+function loadData(bookmarks, folders, engineList) {
+  allBookmarks = Array.isArray(bookmarks) ? bookmarks : [];
+  allFolders = Array.isArray(folders) ? folders : [];
+  engines = Array.isArray(engineList) ? engineList : [];
+
+  if (engines.length === 0) {
+    engines = [
+      { name: '百度', url: 'https://www.baidu.com/s?wd=', icon: '' },
+      { name: '必应', url: 'https://cn.bing.com/search?q=', icon: '' },
+      { name: 'Google', url: 'https://www.google.com/search?q=', icon: '' },
+      { name: '搜狗', url: 'https://www.sogou.com/web?query=', icon: '' }
+    ];
+  }
+  var defIdx = engines.findIndex(function(e){ return e.isDefault; });
+  currentEngineIndex = defIdx >= 0 ? defIdx : 0;
+
+  renderEngines();
+  renderBookmarks();
+  console.log('[Nav] loadData: bookmarks=' + allBookmarks.length +
+    ' folders=' + allFolders.length + ' engines=' + engines.length);
+}
+
+// 供原生推送数据 — JS 调用 NativeBridge.loadData() 获取 JSON，解析后传给 loadData
+function reloadData() {
+  try {
+    var dataStr = NativeBridge.loadData();
+    var data = JSON.parse(dataStr);
+    loadData(
+      data.bookmarks || [],
+      data.folders || [],
+      data.engines || []
+    );
+  } catch(e) { console.error('[Nav] reloadData error', e); }
+}
+
+// ── 搜索引擎 ──
+function renderEngines() {
+  // 面板现在是动态创建的，只需更新引擎按钮显示
+  updateEngineBtn();
+}
+
+function selectEngine(index) {
+  engines.forEach(function(e, i) { e.isDefault = (i === index); });
+  currentEngineIndex = index;
+  renderEngines();
+  hideEnginePanel();
+  try {
+    var e = engines[index];
+    NativeBridge.onEngineChanged(JSON.stringify({
+      id: e.id || 0,
+      name: e.name,
+      url: e.url,
+      icon: e.icon || '',
+      isDefault: true
+    }));
+  } catch(ex) {}
+}
+
+function updateEngineBtn() {
+  var e = engines[currentEngineIndex];
+  if (!e) return;
+  document.getElementById('engineName').textContent = e.name;
+  var icon = document.getElementById('engineIcon');
+  if (e.icon) { icon.src = e.icon; icon.style.display = ''; }
+  else { icon.style.display = 'none'; }
+}
+
+function extractDomain(url) {
+  try { return new URL(url.replace(/%s|{query}|q=/g, '')).hostname; } catch(e) { return url; }
+}
+
+// ── 搜索 ──
+function doSearch() {
+  var query = document.getElementById('searchInput').value.trim();
+  if (!query) return;
+  var e = engines[currentEngineIndex];
+  var url;
+  if (/^https?:\/\//i.test(query) || /^[\w-]+(\.[\w-]+)+/.test(query)) {
+    url = query.indexOf('://') > -1 ? query : 'https://' + query;
+  } else if (e && e.url) {
+    url = e.url + encodeURIComponent(query);
+  } else {
+    url = 'https://www.baidu.com/s?wd=' + encodeURIComponent(query);
+  }
+  try { NativeBridge.openUrl(url); } catch(ex) { window.location.href = url; }
+}
+
+document.getElementById('searchInput').addEventListener('keydown', function(ev) {
+  if (ev.key === 'Enter') doSearch();
+});
+
+// ── 视图切换 ──
+function setView(mode) {
+  renderMode = mode;
+  document.getElementById('gridBtn').className = 'view-toggle-btn' + (mode === 'grid' ? ' active' : '');
+  document.getElementById('listBtn').className = 'view-toggle-btn' + (mode === 'list' ? ' active' : '');
+  renderBookmarks();
+}
+
+// ── 书签分类渲染 ──
+var PAGE_SIZE = 20;
+
+function renderBookmarks() {
+  var area = document.getElementById('bookmarkArea');
+  if (!allBookmarks.length) {
+    area.innerHTML = '<div class="empty-state">' +
+      '<div class="icon">&#9734;</div>' +
+      '<div class="title">暂无书签</div>' +
+      '<div class="desc">在浏览器中添加书签后<br>会自动显示在这里</div></div>';
+    return;
+  }
+
+  var groups = {};
+
+  // 文件夹排前面
+  allFolders.forEach(function(f) {
+    var items = allBookmarks.filter(function(b) { return b.folderId === f.id; });
+    if (items.length) groups[f.name] = { items: items, folderId: f.id };
+  });
+
+  // 未分类（根目录）排最后
+  var root = allBookmarks.filter(function(b) { return !b.folderId || b.folderId === 0; });
+  if (root.length) groups['未分类'] = { items: root, folderId: 0 };
+
+  var isGrid = renderMode === 'grid';
+  var html = '';
+  var names = Object.keys(groups);
+  for (var i = 0; i < names.length; i++) {
+    var name = names[i];
+    var group = groups[name];
+    var items = group.items;
+    var fid = group.folderId;
+    var count = visibleCounts[fid] || PAGE_SIZE;
+    var visible = items.slice(0, count);
+    var hasMore = items.length > count;
+
+    html += '<div class="category">' +
+      '<div class="category-header">' +
+      '<span class="category-title">'+name+'</span>' +
+      '<span class="category-count">'+items.length+'</span></div>';
+
+    if (isGrid) {
+      html += '<div class="bookmark-grid">';
+      for (var j = 0; j < visible.length; j++) {
+        var b = visible[j];
+        var initial = (b.title || '?')[0].toUpperCase();
+        var faviconHtml = b.faviconPath ?
+          '<img src="'+b.faviconPath+'" onerror="this.parentElement.innerHTML=\''+initial+'\'">' :
+          initial;
+        html += '<div class="bookmark-card" onclick="openBookmark(\'' +
+          escapeAttr(b.url) + '\')">' +
+          '<div class="bookmark-icon">'+faviconHtml+'</div>' +
+          '<div class="bookmark-name">'+escapeHtml(b.title)+'</div></div>';
+      }
+      html += '</div>';
+    } else {
+      html += '<div class="bookmark-list">';
+      for (var j = 0; j < visible.length; j++) {
+        var b = visible[j];
+        var initial = (b.title || '?')[0].toUpperCase();
+        var faviconHtml = b.faviconPath ?
+          '<img src="'+b.faviconPath+'" onerror="this.parentElement.innerHTML=\''+initial+'\'">' :
+          initial;
+        var domain = '';
+        try { domain = new URL(b.url).hostname; } catch(e) {}
+        html += '<div class="bookmark-list-item" onclick="openBookmark(\'' +
+          escapeAttr(b.url) + '\')">' +
+          '<div class="bookmark-list-icon">'+faviconHtml+'</div>' +
+          '<div class="bookmark-list-info">' +
+          '<div class="bookmark-list-title">'+escapeHtml(b.title)+'</div>' +
+          '<div class="bookmark-list-url">'+escapeHtml(domain)+'</div>' +
+          '</div></div>';
+      }
+      html += '</div>';
+    }
+
+    if (hasMore) {
+      var remain = items.length - count;
+      var showCount = Math.min(PAGE_SIZE, remain);
+      html += '<button class="show-more-btn" onclick="loadMore('+fid+','+count+')">加载更多 '+showCount+' 个（剩余 '+remain+'）</button>';
+    }
+    html += '</div>';
+  }
+  area.innerHTML = html;
+}
+
+function loadMore(folderId, currentCount) {
+  visibleCounts[folderId] = currentCount + PAGE_SIZE;
+  renderBookmarks();
+}
+
+// ── 工具函数 ──
+function escapeHtml(s) {
+  return s ? s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') : '';
+}
+function escapeAttr(s) {
+  return s ? s.replace(/\\/g,'\\\\').replace(/'/g,"\\'") : '';
+}
+
+function openBookmark(url) {
+  try { NativeBridge.openUrl(url); } catch(e) { window.location.href = url; }
+}
+
+// ── 引擎面板（动态创建，避免 position:fixed 兼容问题） ──
+var engineOverlayEl = null;
+
+document.getElementById('engineBtn').addEventListener('click', function() {
+  showEnginePanel();
+});
+
+function showEnginePanel() {
+  // 先移除旧面板
+  if (engineOverlayEl) {
+    engineOverlayEl.parentNode.removeChild(engineOverlayEl);
+    engineOverlayEl = null;
+  }
+
+  // 锁定页面滚动
+  document.body.style.overflow = 'hidden';
+
+  var overlay = document.createElement('div');
+  overlay.setAttribute('style',
+    'position:fixed;top:0;left:0;right:0;bottom:0;width:100vw;height:100vh;' +
+    'background:rgba(0,0,0,0.35);z-index:9999;display:flex;align-items:flex-end;justify-content:center;' +
+    'margin:0;padding:0;'
+  );
+  // 拦截触摸事件，阻止底层页面滚动
+  overlay.addEventListener('touchmove', function(ev) { ev.preventDefault(); }, { passive: false });
+  overlay.addEventListener('touchstart', function(ev) { ev.preventDefault(); }, { passive: false });
+
+  var panel = document.createElement('div');
+  // 面板内滚动由面板自己处理
+  panel.addEventListener('touchmove', function(ev) { ev.stopPropagation(); }, { passive: true });
+  panel.addEventListener('touchstart', function(ev) { ev.stopPropagation(); }, { passive: true });
+  var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  panel.setAttribute('style',
+    'width:100%;max-width:600px;border-radius:20px 20px 0 0;' +
+    'padding:20px 16px 36px;max-height:50vh;overflow-y:auto;touch-action:auto;'
+  );
+  panel.style.background = isDark ? '#2C2C2E' : '#FFFFFF';
+
+  var title = document.createElement('div');
+  title.textContent = '选择搜索引擎';
+  title.setAttribute('style',
+    'font-size:14px;font-weight:600;color:' + (isDark ? '#636366' : '#7C7C82') + ';margin-bottom:12px;text-align:center;'
+  );
+  panel.appendChild(title);
+
+  engines.forEach(function(e, i) {
+    var opt = document.createElement('div');
+    var isActive = i === currentEngineIndex;
+    opt.setAttribute('style',
+      'display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:10px;cursor:pointer;' +
+      'background:' + (isActive ? (isDark ? 'rgba(75,139,245,0.15)' : 'rgba(26,86,219,0.1)') : 'transparent') + ';'
+    );
+
+    if (e.icon) {
+      var img = document.createElement('img');
+      img.src = e.icon;
+      img.setAttribute('style', 'width:24px;height:24px;border-radius:5px;');
+      opt.appendChild(img);
+    }
+    var nameSpan = document.createElement('span');
+    nameSpan.textContent = e.name;
+    nameSpan.setAttribute('style', 'font-size:14px;color:' + (isDark ? '#F2F2F7' : '#1C1C1E') + ';');
+    opt.appendChild(nameSpan);
+    var urlSpan = document.createElement('span');
+    urlSpan.textContent = extractDomain(e.url);
+    urlSpan.setAttribute('style', 'font-size:11px;color:' + (isDark ? '#636366' : '#7C7C82') + ';');
+    opt.appendChild(urlSpan);
+    if (isActive) {
+      var check = document.createElement('span');
+      check.innerHTML = '&#10003;';
+      check.setAttribute('style', 'margin-left:auto;color:' + (isDark ? '#4B8BF5' : '#1A56DB') + ';font-size:16px;');
+      opt.appendChild(check);
+    }
+
+    opt.addEventListener('click', function() {
+      selectEngine(i);
+      hideEnginePanel();
+    });
+    panel.appendChild(opt);
+  });
+
+  overlay.appendChild(panel);
+  overlay.addEventListener('click', function(ev) {
+    if (ev.target === overlay) hideEnginePanel();
+  });
+  document.body.appendChild(overlay);
+  engineOverlayEl = overlay;
+}
+
+function hideEnginePanel() {
+  if (engineOverlayEl) {
+    engineOverlayEl.parentNode.removeChild(engineOverlayEl);
+    engineOverlayEl = null;
+  }
+  // 恢复页面滚动
+  document.body.style.overflow = '';
+}
+
+// ── 系统深色模式监听（兜底，Compose 会主动同步） ──
+(function() {
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    applyTheme(true);
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
+    applyTheme(e.matches);
+  });
+})();
+</script>
+</body>
+</html>

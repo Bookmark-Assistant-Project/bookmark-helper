@@ -1,0 +1,38 @@
+
+{
+  "uid": "novel",
+  "name":"列表例子",
+  "version": 3,
+  "rules": [
+    {
+      "name":"幻博客列表","url":".*www.nr19.cn((/\\d+)?|/)","type":"列表",
+      "rule":{
+        "title": ".css(title).a()",
+        "tabs": ".css(.ul#starlist li)",
+        "tabTitle": ".t()",
+        "tabUrl": ".a(href)",
+        "list": ".css(.main).css(ul li)",
+        "listTitle": ".css(h2).t()",
+        "listUrl": ".css(a).a(href)",
+        "listImg": ".css(img).a(src)",
+        "listSubTitle": ".css(p).t()",
+        "listNext": "",
+        "listPrev": ""
+      }
+    },
+    {
+      "name": "小说章节",
+      "url": ".*www.pdske.com/\\d+/",
+      "type": "小说章节",
+      "rule": {
+        "title": ".css(.booktitle).t()",
+        "author": ".css(a.xas645 red).t()",
+        "cover": ".css(div.bookinfo img).a(src)",
+        "info": ".css(.bookintromore).t()",
+        "list": ".css(dd#chapter)",
+        "listTitle": ".t()",
+        "listUrl": ".css(a).a(href)"
+      }
+    }
+  ]}
+

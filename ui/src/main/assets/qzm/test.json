@@ -1,0 +1,81 @@
+
+{
+  "uid": "novel",
+  "name":"列表例子",
+  "version": 3,
+  "rules": [
+    {
+      "name":"幻博客列表","url":".*www.nr19.cn((/\\d+)?|/)","type":"列表",
+      "rule":{
+        "title": ".css(title).t()",
+        "tabs": ".css(ul#starlist li)",
+        "tabTitle": ".t()",
+        "tabUrl": ".css(a).a()",
+        "list": ".css(.main).css(ul li)",
+        "listTitle": ".css(h2).t()",
+        "listUrl": ".css(a).a(href)",
+        "listImg": ".css(img).a(src)",
+        "listSubTitle": ".css(p).t()",
+        "listNext": ".byt(下一页).a()",
+        "listPrev": ".byt(上一页).a()"
+      }
+    },
+    {
+      "name": "西瓜小说章节",
+      "url": ".*www.pdske.com/\\d+/",
+      "type": "章节列表",
+      "rule": {
+        "title": ".css(h1).t()",
+        "author": ".css(a.xas645 red).t()",
+        "cover": ".css(div.bookinfo img).a(src)",
+        "info": ".css(.bookintromore).t()",
+        "list": ".css(dd#chapter)",
+        "listTitle": ".t()",
+        "listUrl": ".css(a).a(href)"
+      }
+    },
+    {
+      "name": "博客阅读",
+      "url": ".*nr19.cn/\\d+.html",
+      "type": "阅读",
+      "rule": {
+        "title": ".css(h1).t()",
+        "content": ".css(.news_con).html()"
+      }
+    },
+    {
+      "name": "西瓜小说阅读",
+      "url": ".*pdske.com/\\d+/\\d+.html",
+      "type": "阅读",
+      "rule": {
+        "title": ".css(h1).t()",
+        "content": ".css(#TextContent).html()"
+      }
+    },
+    {
+      "name": "waipian30.com",
+      "url": ".*waipian30.com/video/\\d+/?",
+      "type": "视频",
+      "rule": {
+        "title": ".css(h1).t()",
+        "info": ".css(.module-info-introduction-content).t()",
+        "sourceList": ".css(.module-tab-item span)",
+        "sourceTitle":".t()",
+        "playList": ".css(div.module-play-list)",
+        "playItem": ".css(a.module-play-list-link)",
+        "playTitle": ".t()",
+        "playUrl": ".a(href)",
+        "webSource": true,
+        "webVideoUrl": "",
+        "webJs": "",
+        "webHeader": ""
+      }
+    }
+  ]}
+
+
+
+
+
+
+
